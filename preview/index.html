@@ -96,7 +96,7 @@ button:disabled{opacity:.6}
       const bytes = Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
       const secret = await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['decrypt']);
       const read=reader(secret);
-      const [html,assets]=await Promise.all([read('2f535ebad26ecfaebf9b19b3'),read('921c76c882e6195ffbf8b26e').then(JSON.parse)]);
+      const [html,assets]=await Promise.all([read('29183e550d5f567f7ab08c71'),read('921c76c882e6195ffbf8b26e').then(JSON.parse)]);
       window.walkData=assets;
       window.walkPreview=previewLoader(read);
       try { sessionStorage.setItem(slot,key); } catch {}
