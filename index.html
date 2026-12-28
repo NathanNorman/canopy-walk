@@ -30,7 +30,7 @@ h1{font:normal 32px Georgia;margin:12px 0}p{line-height:1.55;color:#d3dfd9}
   try {
     const bytes = Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
     const secret = await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['decrypt']);
-    const response = await fetch('./scene.bin');
+    const response = await fetch('./scene.bin?v=2a57fba69ba7');
     if (!response.ok) throw Error('Download failed');
     const data = new Uint8Array(await response.arrayBuffer());
     const plain = await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},secret,data.subarray(12));
