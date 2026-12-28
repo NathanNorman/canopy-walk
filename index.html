@@ -10,39 +10,70 @@ body{margin:0;display:grid;place-items:center;min-height:100dvh;background:#1325
 main{max-width:22rem;padding:26px;text-align:center}
 svg{width:64px;stroke:#ffdfa1;fill:none;stroke-width:1.8}
 h1{font:normal 32px Georgia;margin:12px 0}p{line-height:1.55;color:#d3dfd9}
+input,button{font:inherit;border-radius:12px;padding:14px;width:100%;box-sizing:border-box}
+input{background:#091913;color:inherit;border:1px solid #81958d}
+button{background:#ffdfa1;color:#13251f;border:none;margin-top:12px;font-weight:600}
+button:disabled{opacity:.6}
 </style>
 <main>
 <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M4 32 32 8l28 24M12 26v29h40V26M26 55V37h12v18"/></svg>
 <h1>Private walkthrough</h1>
 <p role="status">Opening the scene…</p>
+<form hidden autocomplete="off">
+<input type="password" aria-label="Private link or key" placeholder="Private link or key" required autocapitalize="none" spellcheck="false">
+<button>Unlock walkthrough</button>
+</form>
 </main>
 <script>
 (async () => {
   const status = document.querySelector('p');
   const slot = 'walk:' + location.pathname;
   const fragment = new URLSearchParams(location.hash.slice(1));
+  const form = document.querySelector('form');
+  const input = form.querySelector('input');
+  const button = form.querySelector('button');
+  form.onsubmit = event => {
+    event.preventDefault();
+    const value = input.value.trim();
+    const key = value.includes('#') ? new URLSearchParams(value.split('#')[1]).get('key') : value.replace(/^key=/,'');
+    input.value = '';
+    unlock(key);
+  };
   let key = fragment.get('key');
   try { key ||= sessionStorage.getItem(slot); } catch {}
   if (!key) {
-    status.textContent = 'Open the full private link to unlock this walkthrough.';
+    status.textContent = 'Open the full private link or paste your key below. The address hides the key after opening.';
+    form.hidden = false;
     return;
   }
-  try {
-    const bytes = Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
-    const secret = await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['decrypt']);
-    const response = await fetch('./scene.bin?v=2a57fba69ba7');
-    if (!response.ok) throw Error('Download failed');
-    const data = new Uint8Array(await response.arrayBuffer());
-    const plain = await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},secret,data.subarray(12));
-    const stream = new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const html = await new Response(stream).text();
-    try { sessionStorage.setItem(slot,key); } catch {}
-    if (fragment.has('key')) history.replaceState(null,'',location.pathname + location.search);
-    document.open();
-    document.write(html);
-    document.close();
-  } catch {
-    status.textContent = 'Unable to open the scene. Check the full private link and try again in an updated browser.';
+  await unlock(key);
+  async function unlock(key) {
+    if (!/^[a-zA-Z0-9_-]{43}$/.test(key)) {
+      status.textContent = 'Paste the 43-character key or the full link including #key= and everything after it.';
+      form.hidden = false;
+      return;
+    }
+    button.disabled = true;
+    status.textContent = 'Opening the scene…';
+    try {
+      const bytes = Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
+      const secret = await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['decrypt']);
+      const response = await fetch('./scene.bin?v=2a57fba69ba7');
+      if (!response.ok) throw Error('Download failed');
+      const data = new Uint8Array(await response.arrayBuffer());
+      const plain = await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},secret,data.subarray(12));
+      const stream = new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'));
+      const html = await new Response(stream).text();
+      try { sessionStorage.setItem(slot,key); } catch {}
+      if (fragment.has('key')) history.replaceState(null,'',location.pathname + location.search);
+      document.open();
+      document.write(html);
+      document.close();
+    } catch {
+      button.disabled = false;
+      form.hidden = false;
+      status.textContent = 'Unable to open the scene. Check the full private link and try again in an updated browser.';
+    }
   }
 })();
 </script>
