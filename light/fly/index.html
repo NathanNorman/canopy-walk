@@ -113,7 +113,7 @@ button:disabled{opacity:.6}
       const secret = await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['decrypt']);
       const read=reader(secret);
       const data='';
-      const [html,assets]=await Promise.all([read('10ad17c81d274d116ab0f4be'),data && read(data).then(JSON.parse)]);
+      const [html,assets]=await Promise.all([read('faade0414682da47bf7d5ee0'),data && read(data).then(JSON.parse)]);
       try { sessionStorage.setItem(slot,key); } catch {}
       const quick=document.documentElement.hasAttribute('data-quick');
       if(document.documentElement.hasAttribute('data-flight')){
