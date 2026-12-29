@@ -49,14 +49,19 @@ button:disabled{opacity:.6}
   }
   await unlock(key,fragment.get('view'));
   function reader(secret) {
-    return async (id,signal) => {
+    const binary=async (id,signal) => {
       if(!/^[a-f0-9]{24}$/.test(id)) throw Error('Invalid bundle');
       const response=await fetch('./'+id+'.bin',{cache:'force-cache',signal});
       if(!response.ok) throw Error('Download failed');
       const data=new Uint8Array(await response.arrayBuffer());
-      const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},secret,data.subarray(12));
+      return crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},secret,data.subarray(12));
+    };
+    const read=async(id,signal)=>{
+      const plain=await binary(id,signal);
       return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     };
+    read.binary=binary;
+    return read;
   }
 
   function previewLoader(read) {
@@ -107,14 +112,24 @@ button:disabled{opacity:.6}
       const bytes = Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
       const secret = await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['decrypt']);
       const read=reader(secret);
-      const [html,assets]=await Promise.all([read('823e6517d49970b53128145f'),read('525a70b1b6b0d6015566e002').then(JSON.parse)]);
-      window.walkData=assets;
-      window.walkPreview=previewLoader(read);
+      const data='525a70b1b6b0d6015566e002';
+      const [html,assets]=await Promise.all([read('823e6517d49970b53128145f'),data && read(data).then(JSON.parse)]);
       try { sessionStorage.setItem(slot,key); } catch {}
-      // Resolve only a built-in camera name after discarding the key.
-      // Keep the destination out of the query string and network requests.
+      if(data){
+        window.walkData=assets;
+        window.walkPreview=previewLoader(read);
+      }else{
+        // A new tab can have separate session storage. Forward the key only
+        // in the fragment, which both pages remove as soon as they unlock.
+        window.albumAccess={
+          read:read.binary,
+          camera:id=>'walk/#key='+key+'&view=photo-'+id,
+          link:()=>location.origin+location.pathname+'#key='+key
+        };
+      }
       const photo = /^photo-[a-z][a-z-]{1,39}$/.test(view) ? '#' + view : '';
-      if (fragment.has('key') || photo) history.replaceState(null,'',location.pathname + location.search + photo);
+      const target = data ? photo : view==='compare' ? '#comparison' : '';
+      if (fragment.has('key') || target) history.replaceState(history.state,'',location.pathname + location.search + target);
       document.open();
       document.write(html);
       document.close();
