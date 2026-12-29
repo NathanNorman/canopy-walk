@@ -38,7 +38,7 @@ button:disabled{opacity:.6}
     const link = value.includes('#') ? new URLSearchParams(value.split('#')[1]) : null;
     const key = link ? link.get('key') : value.replace(/^key=/,'');
     input.value = '';
-    unlock(key,link?.get('view') || fragment.get('view'));
+    unlock(key,link?.get('view') || fragment.get('view'),link?.get('at') || fragment.get('at'));
   };
   let key = fragment.get('key');
   try { key ||= sessionStorage.getItem(slot); } catch {}
@@ -47,11 +47,11 @@ button:disabled{opacity:.6}
     form.hidden = false;
     return;
   }
-  await unlock(key,fragment.get('view'));
+  await unlock(key,fragment.get('view'),fragment.get('at'));
   function reader(secret) {
-    const binary=async (id,signal) => {
+    const binary=async (id,signal,retry=false) => {
       if(!/^[a-f0-9]{24}$/.test(id)) throw Error('Invalid bundle');
-      const response=await fetch('./'+id+'.bin',{cache:'force-cache',signal});
+      const response=await fetch('./'+id+'.bin',{cache:retry?'reload':'force-cache',signal});
       if(!response.ok) throw Error('Download failed');
       const data=new Uint8Array(await response.arrayBuffer());
       return crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},secret,data.subarray(12));
@@ -100,7 +100,7 @@ button:disabled{opacity:.6}
     };
   }
 
-  async function unlock(key,view) {
+  async function unlock(key,view,at) {
     if (!/^[a-zA-Z0-9_-]{43}$/.test(key)) {
       status.textContent = 'Paste the 43-character key or the full link including #key= and everything after it.';
       form.hidden = false;
@@ -113,16 +113,18 @@ button:disabled{opacity:.6}
       const secret = await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['decrypt']);
       const read=reader(secret);
       const data='';
-      const [html,assets]=await Promise.all([read('79276c7abbac0163c1b483d3'),data && read(data).then(JSON.parse)]);
+      const [html,assets]=await Promise.all([read('6629ced8db056803abed1eb8'),data && read(data).then(JSON.parse)]);
       try { sessionStorage.setItem(slot,key); } catch {}
+      const quick=document.documentElement.hasAttribute('data-quick');
       if(document.documentElement.hasAttribute('data-flight')){
         window.flightAccess={
-          read:read.binary,view,
+          read:read.binary,view,at,
           walk:id=>'../walk/#key='+key+'&view=photo-'+id,
           album:()=>'../#key='+key,
           link:id=>location.origin+location.pathname+'#key='+key+'&view='+id
         };
       }else if(data){
+        if(quick)window.fastFlight=pose=>'../fly/#key='+key+'&view=living-room&at='+pose.join(',');
         window.walkData=assets;
         window.walkPreview=previewLoader(read);
       }else{
@@ -131,6 +133,7 @@ button:disabled{opacity:.6}
         window.albumAccess={
           read:read.binary,
           camera:id=>'walk/#key='+key+'&view=photo-'+id,
+          fly:quick?id=>'fly/#key='+key+'&view='+id:null,
           link:()=>location.origin+location.pathname+'#key='+key
         };
       }
