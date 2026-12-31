@@ -100,6 +100,11 @@ button:disabled{opacity:.6}
     };
   }
 
+  function walkTarget(view) {
+    const game = ['squirrel','tree-jumps','acorns'].includes(view);
+    return game || /^photo-[a-z][a-z-]{1,39}$/.test(view) ? '#' + view : '';
+  }
+
   async function unlock(key,view,at) {
     if (!/^[a-zA-Z0-9_-]{43}$/.test(key)) {
       status.textContent = 'Paste the 43-character key or the full link including #key= and everything after it.';
@@ -113,13 +118,13 @@ button:disabled{opacity:.6}
       const secret = await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['decrypt']);
       const read=reader(secret);
       const data='';
-      const [html,assets]=await Promise.all([read('faade0414682da47bf7d5ee0'),data && read(data).then(JSON.parse)]);
+      const [html,assets]=await Promise.all([read('240e321328096e95ce44cc18'),data && read(data).then(JSON.parse)]);
       try { sessionStorage.setItem(slot,key); } catch {}
       const quick=document.documentElement.hasAttribute('data-quick');
       if(document.documentElement.hasAttribute('data-flight')){
         window.flightAccess={
           read:read.binary,view,at,
-          walk:id=>'../walk/#key='+key+'&view=photo-'+id,
+          walk:id=>'../walk/#key='+key+'&view='+(id==='squirrel'?id:'photo-'+id),
           album:()=>'../#key='+key,
           link:id=>location.origin+location.pathname+'#key='+key+'&view='+id
         };
@@ -127,6 +132,7 @@ button:disabled{opacity:.6}
         if(quick)window.fastFlight=pose=>'../fly/#key='+key+'&view=living-room&at='+pose.join(',');
         window.walkData=assets;
         window.walkPreview=previewLoader(read);
+        window.walkTarget=walkTarget;
       }else{
         // A new tab can have separate session storage. Forward the key only
         // in the fragment, which both pages remove as soon as they unlock.
@@ -137,8 +143,7 @@ button:disabled{opacity:.6}
           link:()=>location.origin+location.pathname+'#key='+key
         };
       }
-      const photo = /^photo-[a-z][a-z-]{1,39}$/.test(view) ? '#' + view : '';
-      const target = data ? photo : view==='compare' ? '#comparison' : '';
+      const target = data ? walkTarget(view) : view==='compare' ? '#comparison' : '';
       if (fragment.has('key') || target) history.replaceState(history.state,'',location.pathname + location.search + target);
       document.open();
       document.write(html);
